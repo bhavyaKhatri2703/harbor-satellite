@@ -26,6 +26,18 @@ type Config struct {
 	UpdatedAt   time.Time
 }
 
+type EvictionCommand struct {
+	ID           int32
+	SatelliteID  int32
+	SelectorType string
+	Selector     string
+	Status       string
+	Error        sql.NullString
+	CreatedBy    sql.NullInt32
+	CreatedAt    time.Time
+	CompletedAt  sql.NullTime
+}
+
 type Group struct {
 	ID          int32
 	GroupName   string

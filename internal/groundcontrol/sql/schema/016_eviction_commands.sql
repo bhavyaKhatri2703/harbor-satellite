@@ -6,6 +6,7 @@ CREATE TABLE eviction_commands (
     selector_type VARCHAR(16) NOT NULL,   -- 'digest' | 'reference' | 'pattern'
     selector VARCHAR(512) NOT NULL,  -- sha256:abc..., nginx:1.25, nginx:*
     status VARCHAR(16) NOT NULL DEFAULT 'pending',
+    error TEXT,
     created_by INT REFERENCES users(id),
     created_at TIMESTAMP NOT NULL DEFAULT NOW(),
     completed_at TIMESTAMP
