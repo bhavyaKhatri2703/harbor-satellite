@@ -68,6 +68,11 @@ type SatelliteStatusParams struct {
 	CachedImages        []CachedImage `json:"cached_images,omitempty"`
 }
 
+type CreateEvictionParams struct {
+	SelectorType string `json:"selector_type"`
+	Selector     string `json:"selector"`
+}
+
 func (s *Server) registerSatelliteHandler(w http.ResponseWriter, r *http.Request) {
 	if s.spiffeProvider != nil || s.spireClient != nil {
 		HandleAppError(w, &AppError{
@@ -1489,4 +1494,83 @@ func (s *Server) getCachedImagesHandler(w http.ResponseWriter, r *http.Request) 
 	}
 
 	WriteJSONResponse(w, http.StatusOK, artifacts)
+}
+
+func (s *Server) createEvictionHandler(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	satelliteName := vars["satellite"]
+
+	sat, err := s.dbQueries.GetSatelliteByName(r.Context(), satelliteName)
+	if err != nil {
+		HandleAppError(w, &AppError{Message: "satellite not found", Code: http.StatusNotFound})
+		return
+	}
+
+	var req CreateEvictionParams
+	if err := DecodeRequestBody(r, &req); err != nil {
+		HandleAppError(w, err)
+		return
+	}
+
+	
+	// if !validEvictionSelectorTypes[req.SelectorType] {
+	// 	HandleAppError(w, &AppError{
+	// 		Message: "selector_type must be one of: digest, reference, pattern",
+	// 		Code:    http.StatusBadRequest,
+	// 	})
+	// 	return
+	// }
+
+	var createdBy sql.NullInt32
+	if user, ok := GetUserFromContext(r.Context()); ok {
+		createdBy = toNullInt32(user.ID)
+	}	
+
+	cmd, err := s.dbQueries.CreateEvictionCommand(r.Context(), database.CreateEvictionCommandParams{
+		SatelliteID:  sat.ID,
+		SelectorType: req.SelectorType,
+		Selector:     req.Selector,
+		CreatedBy:    createdBy,
+	})
+	if err != nil {
+		log.Printf("Failed to create eviction command: %v", err)
+		HandleAppError(w, &AppError{Message: "failed to queue eviction", Code: http.StatusInternalServerError})
+		return
+	}
+
+	s.auditEvent(r, auditlog.AuditEvent{
+		Operation:    auditlog.OpCreate,
+		ResourceType: auditlog.ResSatellite,
+		Outcome:      auditlog.OutcomeSuccess,
+		Actor:        actorFromContext(r.Context()),
+		ActorType:    auditlog.ActorUser,
+		SatelliteID:  satelliteName,
+		Details: map[string]any{
+			"eviction_id":   cmd.ID,
+			"selector_type": cmd.SelectorType,
+			"selector":      cmd.Selector,
+		},
+	})
+
+	WriteJSONResponse(w, http.StatusCreated, cmd)
+}
+
+func (s *Server) listEvictionsHandler(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	satelliteName := vars["satellite"]
+
+	sat, err := s.dbQueries.GetSatelliteByName(r.Context(), satelliteName)
+	if err != nil {
+		HandleAppError(w, &AppError{Message: "satellite not found", Code: http.StatusNotFound})
+		return
+	}
+
+	evictions, err := s.dbQueries.ListEvictionCommandsBySatellite(r.Context(), sat.ID)
+	if err != nil {
+		log.Printf("Failed to list eviction commands: %v", err)
+		HandleAppError(w, &AppError{Message: "failed to list evictions", Code: http.StatusInternalServerError})
+		return
+	}
+
+	WriteJSONResponse(w, http.StatusOK, evictions)
 }
