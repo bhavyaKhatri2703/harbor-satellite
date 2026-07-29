@@ -22,6 +22,7 @@ const StatusReportRoute = "satellites/sync"
 type StatusReportingProcess struct {
 	name         string
 	isRunning    bool
+	isComplete  bool
 	mu           *sync.Mutex
 	cm           *config.ConfigManager
 	spiffeClient *spiffe.Client
@@ -210,7 +211,7 @@ func (s *StatusReportingProcess) IsRunning() bool {
 	return s.isRunning
 }
 
-func (s *StatusReportingProcess) IsComplete() bool {
+func (s *StatusReportingProcess) ShouldStop() bool {
 	return false
 }
 

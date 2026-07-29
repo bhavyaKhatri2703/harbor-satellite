@@ -59,3 +59,7 @@ const (
 	DefaultAuditSyslogTag    string = "harbor-audit"
 	DefaultAuditSyslogSocket string = "/dev/log"
 )
+
+// maxRunHistory bounds the number of retained run results per scheduler
+// to avoid unbounded memory growth for long-lived processes.
+const MaxRunHistory int = 10
